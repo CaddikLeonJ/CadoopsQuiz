@@ -33,3 +33,28 @@ test('the new Ting Tong theme can be claimed as a unique multiplayer theme',asyn
   const second=await req('/api/theme-claims',{owner:'tingtong-test-2',name:'Second Player',themeId:'real:tingtong'});
   assert.equal(second.status,200);
 });
+
+test('optional profile photos cannot block host/player registration or starting a room',async()=>{
+ const room=await req('/api/rooms',{capacity:6,auto:false,categories:['General Knowledge'],rounds:[{mode:'classic',count:1}]});
+ const {code,hostToken}=room.body;
+ const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a/1sAAAAASUVORK5CYII=';
+ const profiles=[
+  {name:'Host',photo:'data:image/jpeg;base64,'+'/9j/'+ 'A'.repeat(44000),avatar:2},
+  {name:'Guest',photo:png,avatar:3},
+  {name:'Old profile',photo:'data:image/png;base64,AAAA',avatar:4},
+  {name:'Unsafe URL',photo:'https://example.com/photo.png',avatar:5},
+  {name:'Malformed type',photo:{bad:true},avatar:6},
+ ];
+ for(const profile of profiles){
+  const joined=await req('/api/rooms/'+code+'/join',profile);
+  assert.equal(joined.status,201,JSON.stringify(joined.body));
+  const player=joined.body.state.players.find(p=>p.name===profile.name);
+  assert.equal(player.photo,profile.name==='Guest'?png:'');
+  assert.equal(player.avatar,profile.avatar);
+  assert.ok(joined.body.token);
+ }
+ const started=await req('/api/rooms/'+code+'/host',{action:'start'},hostToken);
+ assert.equal(started.status,200);
+ assert.equal(started.body.players.length,5);
+ assert.notEqual(started.body.phase,'lobby');
+});

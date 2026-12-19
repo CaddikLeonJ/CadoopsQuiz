@@ -49,3 +49,15 @@ test('all 20 current modes are implemented',()=>{assert.equal(Object.keys(modes)
 test('every mode has a playable planner path',()=>{for(const mode of Object.keys(modes)){let c={categories:D.categories,rounds:[{mode,count:mode==='bingo'?9:1,category:'Mixed'}]};if(mode==='music')c.songs=[{answer:'Test Song',artist:'Test Artist',category:'General Knowledge',audio:'data:audio/mpeg;base64,AAAA'}];let out=plan(c);assert.ok(out.length>=1,mode)}});
 test('random planning succeeds repeatedly and stays inside selected categories',()=>{for(let i=0;i<100;i++){let category=D.categories[i%D.categories.length],out=plan({play:'random',categories:[category],roundCount:5,perRound:3});assert.equal(new Set(out.map(q=>q.round)).size,5);assert.ok(out.every(q=>q.category===category))}});
 test('dedicated buzzer round gives the fastest player the only attempt',()=>{let{g,p,now}=game('buzzer',1,2),q=g.q();g.buzzer(p[0].token,now+1);assert.throws(()=>g.buzzer(p[1].token,now+2),/first/);g.tick(now+5001);g.answer(p[0].token,{value:wrongKey(q)},now+5002);assert.equal(g.phase,'reveal');assert.equal(p[0].score,0);assert.throws(()=>g.buzzer(p[1].token,now+5003),/not open/)});
+
+test('profile photo validation is bounded and preserves safe bot portraits',()=>{
+ const {isProfilePhoto,PROFILE_PHOTO_LIMIT}=require('../engine.js');
+ assert.equal(PROFILE_PHOTO_LIMIT,42000);
+ assert.equal(isProfilePhoto('https://picsum.photos/seed/cadoops-cat/500/500'),true);
+ for(const bad of ['https://picsum.photos.evil.test/seed/cat/500/500','data:image/svg+xml;base64,AAAA','data:image/jpeg;base64,AAAA','data:image/jpeg;base64,/9j/'+ 'A'.repeat(44000),{},null]){
+  assert.equal(isProfilePhoto(bad),false);
+ }
+ const g=new Game(config(),'ABCDEF');
+ assert.equal(g.join({name:'Bot',photo:'https://picsum.photos/seed/cadoops-cat/500/500'}).photo,'https://picsum.photos/seed/cadoops-cat/500/500');
+ assert.throws(()=>plan({categories:['General Knowledge'],rounds:[{mode:'picture',count:1}],pictures:[{category:'General Knowledge',answer:'Cat',wrong:['Dog','Bird','Fish'],image:'data:image/jpeg;base64,'+'A'.repeat(44000)}]}),/small PNG/);
+});
