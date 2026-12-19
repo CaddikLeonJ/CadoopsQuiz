@@ -61,3 +61,13 @@ test('profile photo validation is bounded and preserves safe bot portraits',()=>
  assert.equal(g.join({name:'Bot',photo:'https://picsum.photos/seed/cadoops-cat/500/500'}).photo,'https://picsum.photos/seed/cadoops-cat/500/500');
  assert.throws(()=>plan({categories:['General Knowledge'],rounds:[{mode:'picture',count:1}],pictures:[{category:'General Knowledge',answer:'Cat',wrong:['Dog','Bird','Fish'],image:'data:image/jpeg;base64,'+'A'.repeat(44000)}]}),/small PNG/);
 });
+
+test('full-bank Bingo deduplicates just nine answers without blocking room creation',()=>{
+ const start=performance.now();
+ for(let i=0;i<5;i++){
+  const questions=plan({categories:D.categories,rounds:[{mode:'bingo',count:9,category:'Mixed'}]});
+  assert.equal(questions.length,9);
+  assert.equal(new Set(questions.map(q=>q.answer.toLowerCase().replace(/[^a-z0-9]/g,''))).size,9);
+ }
+ assert.ok(performance.now()-start<5000,'Bingo planning should take milliseconds, not block multiplayer for tens of seconds');
+});
